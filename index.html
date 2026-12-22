@@ -102,9 +102,9 @@ label.note input{margin-top:6px}
    <form id="upForm" class="hide"><h3 id="upTitle">Add an app</h3><input name="appName" placeholder="App name" required><textarea name="appDesc" placeholder="Short description"></textarea>
     <label class="note">App logo (optional, a square image works best)<input name="logo" type="file" accept="image/*"></label>
     <input name="apk" type="url" placeholder="APK link, Google Drive (optional)">
-    <input name="link" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="Website link (optional, https:// not needed)">
+    <input name="html" type="url" placeholder="Second download link, Google Drive (optional)">
     <label class="note">Countdown to launch (optional, leave empty if not needed)<input name="launch" type="datetime-local"></label>
-    <small class="note">Everything except the name is optional. In Google Drive set the file to “Anyone with the link”, then paste its link. The APK link starts with https://. The website link works with or without it.</small>
+    <small class="note">Everything except the name is optional. In Google Drive set the file to “Anyone with the link”, then paste its link. Both links start with https://.</small>
     <button class="btn" type="submit" id="upBtn">Upload</button><button class="btn ghost hide" type="button" id="cancelEdit">Cancel edit</button><button class="btn ghost" type="button" id="logoutBtn">Log out</button></form>
    <div id="msgBox" class="hide"><h3>Messages</h3><div id="msgList"></div></div>
    <p class="note" id="ownerMsg"></p>
@@ -193,12 +193,12 @@ function tick(){document.querySelectorAll('.cd[data-t]').forEach(el=>{const t=+e
 setInterval(tick,1000);
 function render(){
  $('appList').innerHTML=apps.map(a=>{
-  const apk=ok(a.apkUrl),web=ok(a.link),t=[],b=[];
-  if(apk){t.push('APK');b.push(`<a class="btn" href="${apk}">↓ Download APK</a>`)}
-  if(web){if(!apk)t.push('Web App');b.push(`<a class="btn ghost" href="${web}" target="_blank" rel="noopener">↗ Visit App</a>`)}
+  const apk=ok(a.apkUrl),two=ok(a.htmlUrl),t=[],b=[];
+  if(apk){t.push('APK');b.push(`<a class="btn" href="${apk}" download>↓ Download APK</a>`)}
+  if(two){b.push(`<a class="btn${apk?' ghost':''}" href="${two}" download>↓ ${apk?'Download 2':'Download'}</a>`)}
   const logo=logoOk(a.logo)?`<img class="vyro-logo" src="${esc(a.logo)}" alt="${esc(a.name)} logo">`:'<div class="vyro-logo" style="display:grid;place-items:center;font-size:58px;color:#e8bd69">✦</div>';
   const cd=a.launch>Date.now()?`<div class="cd" data-t="${+a.launch}"></div>`:'';
-  return `<article class="glass card app">${logo}<h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>${t.length?`<div>${t.map(x=>`<span class="tag">${x}</span>`).join('')}</div>`:''}${cd}${b.length?`<div class="btn-row">${b.join('')}</div>`:''}${apk?'<small class="note">Open the downloaded file and tap Install. If your phone asks, allow “Install unknown apps” for your browser.</small>':''}${owner?`<div class="btn-row"><button class="btn" type="button" onclick="editApp('${esc(a.id)}')">Edit</button><button class="btn ghost" type="button" onclick="delApp('${esc(a.id)}')">Delete</button></div>`:''}</article>`;
+  return `<article class="glass card app">${logo}<h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>${t.length?`<div>${t.map(x=>`<span class="tag">${x}</span>`).join('')}</div>`:''}${cd}${b.length?`<div class="btn-row">${b.join('')}</div>`:''}${apk?'<small class="note">Open the downloaded file and tap Install. If your phone asks, allow “Install unknown apps” for your browser.</small>':''}${two?'<small class="note">'+(apk?'Download 2: ':'')+'Open the downloaded file. An HTML file opens in any browser, and an APK needs a tap on Install.</small>':''}${owner?`<div class="btn-row"><button class="btn" type="button" onclick="editApp('${esc(a.id)}')">Edit</button><button class="btn ghost" type="button" onclick="delApp('${esc(a.id)}')">Delete</button></div>`:''}</article>`;
  }).join('');
  $('appStatus').textContent=live?(apps.length?'':'No apps added yet.'):'Uploaded apps will appear here once Firebase is connected.';
  tick();
@@ -206,7 +206,7 @@ function render(){
 function editApp(id){
  const a=apps.find(x=>x.id===id);if(!a)return;
  editId=id;const E=$('upForm').elements;
- E.appName.value=a.name||'';E.appDesc.value=a.desc||'';E.apk.value=a.apkUrl||'';E.link.value=a.link||'';E.logo.value='';
+ E.appName.value=a.name||'';E.appDesc.value=a.desc||'';E.apk.value=a.apkUrl||'';E.html.value=a.htmlUrl||'';E.logo.value='';
  E.launch.value=a.launch?new Date(a.launch-new Date(a.launch).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
  $('upTitle').textContent='Edit app';$('upBtn').textContent='Save changes';$('cancelEdit').classList.remove('hide');
  $('ownerPanel').classList.remove('hide');$('ownerPanel').scrollIntoView({behavior:'smooth'});
@@ -234,7 +234,7 @@ async function upload(e){
  const E=e.target.elements,msg=$('ownerMsg'),v=x=>x.value.trim();
  msg.textContent='Saving…';
  try{
-  const d={name:v(E.appName),desc:v(E.appDesc),link:fix(v(E.link)),apkUrl:v(E.apk)?drv(v(E.apk)):'',launch:E.launch.value?new Date(E.launch.value).getTime():0};
+  const d={name:v(E.appName),desc:v(E.appDesc),apkUrl:v(E.apk)?drv(v(E.apk)):'',htmlUrl:v(E.html)?drv(v(E.html)):'',launch:E.launch.value?new Date(E.launch.value).getTime():0};
   if(E.logo.files[0])d.logo=await toLogo(E.logo.files[0]);
   if(editId)await db.collection('apps').doc(editId).update(d);
   else{d.created=firebase.firestore.FieldValue.serverTimestamp();await db.collection('apps').add(d)}
