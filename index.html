@@ -40,8 +40,10 @@ footer{text-align:center;padding:30px 10px;color:#887e6c;font-size:12px}
 .opts{display:grid;gap:16px;margin:16px 0 4px}.opt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:7px}.opt .btn{margin:0}
 .app h3{margin-top:0}.note{color:var(--muted);font-size:13px;display:block;margin:10px 0 0}.owner{margin-top:28px}.hide{display:none!important}
 label.note input{margin-top:6px}
+.btn-row{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 4px}.btn-row .btn{margin:0}.app .vyro-logo{width:min(100%,260px);height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:28px;display:block;margin:0 0 18px}.cd{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;color:var(--gold2);font-weight:600}
 .me-photo{width:140px;height:140px;object-position:50% 30%}
 .hero-name{font-family:"Black Ops One",Impact,"Arial Black",sans-serif;font-weight:400;letter-spacing:0;line-height:1.05;margin:22px 0 15px;display:flex;align-items:baseline;gap:.2em;flex-wrap:nowrap;white-space:nowrap}.hero-name .hi{color:#fff;font-size:clamp(22px,6.5vw,54px);transform:skew(-6deg) rotate(-3deg);-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:0 0 14px #ffffff33,3px 4px 0 #000a}.hero-name .nm{color:var(--gold2);font-size:clamp(44px,14vw,112px);transform:skew(-8deg) rotate(-2deg);-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:0 0 30px #e8bd6944,4px 5px 0 #000a}
+.hire{display:flex;align-items:center;gap:14px;max-width:700px;margin:0 0 16px;padding:18px 20px;border:1.5px solid #e8bd69;background:linear-gradient(135deg,#e8bd6926,#e8bd6908);box-shadow:0 0 28px #e8bd6922}.hire span{font-size:26px}.hire p{margin:0;color:var(--gold2);font-weight:700;font-size:clamp(16px,4.6vw,20px);line-height:1.4}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap" rel="stylesheet">
 </head>
@@ -98,12 +100,13 @@ label.note input{margin-top:6px}
   <div class="glass card hide" id="ownerPanel" style="margin-top:16px;max-width:620px">
    <form id="loginForm"><h3>Owner login</h3><input id="lgEmail" type="email" placeholder="Email" required autocomplete="username"><input id="lgPass" type="password" placeholder="Password" required autocomplete="current-password"><button class="btn" type="submit">Log in</button></form>
    <form id="upForm" class="hide"><h3 id="upTitle">Add an app</h3><input name="appName" placeholder="App name" required><textarea name="appDesc" placeholder="Short description"></textarea>
-    <label class="note">App logo (optional)<input name="logo" type="file" accept="image/*"></label>
+    <label class="note">App logo (optional, a square image works best)<input name="logo" type="file" accept="image/*"></label>
     <input name="apk" type="url" placeholder="APK link, Google Drive (optional)">
-    <input name="html" type="url" placeholder="HTML file link, Google Drive (optional)">
     <input name="link" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="Website link (optional, https:// not needed)">
-    <small class="note">In Google Drive set the file to “Anyone with the link”, then paste its link. APK and HTML links start with https://. The website link works with or without it.</small>
+    <label class="note">Countdown to launch (optional, leave empty if not needed)<input name="launch" type="datetime-local"></label>
+    <small class="note">Everything except the name is optional. In Google Drive set the file to “Anyone with the link”, then paste its link. The APK link starts with https://. The website link works with or without it.</small>
     <button class="btn" type="submit" id="upBtn">Upload</button><button class="btn ghost hide" type="button" id="cancelEdit">Cancel edit</button><button class="btn ghost" type="button" id="logoutBtn">Log out</button></form>
+   <div id="msgBox" class="hide"><h3>Messages</h3><div id="msgList"></div></div>
    <p class="note" id="ownerMsg"></p>
   </div>
  </div>
@@ -115,6 +118,7 @@ label.note input{margin-top:6px}
 </section>
 <section class="page" id="contact">
  <div class="section-head"><div class="eyebrow">LET'S CONNECT</div><h2>Contact <span>Me</span></h2><p>Have a project idea or want to say hello?</p></div>
+ <div class="glass card hire"><span>⚡</span><p>Website &amp; App Development ke liye contact karein</p></div>
  <div class="glass card contact-form"><form id="contactForm"><input id="visitorName" placeholder="Your name" required><input id="visitorEmail" type="email" placeholder="Your email" required><textarea id="visitorMessage" placeholder="Write your message..." required></textarea><button class="btn" type="submit">Send Message ↗</button><p id="formStatus" style="font-size:12px">Your message will reach me by email.</p></form></div>
 </section>
 <footer>© 2026 ANSH VERMA · BUILT WITH CURIOSITY</footer>
@@ -150,14 +154,19 @@ function go(id){
 }
 document.getElementById('contactForm').addEventListener('submit',async e=>{
  e.preventDefault();
- const g=id=>document.getElementById(id).value,st=document.getElementById('formStatus'),btn=e.target.querySelector('button');
+ const g=id=>document.getElementById(id).value.trim(),st=document.getElementById('formStatus'),btn=e.target.querySelector('button');
+ const d={name:g('visitorName'),email:g('visitorEmail'),message:g('visitorMessage')};
  btn.disabled=true;st.textContent='Sending…';
+ let saved=false,mailed=false,why='';
+ if(live){try{await db.collection('messages').add({...d,created:firebase.firestore.FieldValue.serverTimestamp()});saved=true}catch(x){why=x.message}}
  try{
-  const r=await fetch('https://formsubmit.co/ajax/ansh.mail.contact@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({name:g('visitorName'),email:g('visitorEmail'),message:g('visitorMessage'),_replyto:g('visitorEmail'),_subject:'New message from your portfolio',_template:'table'})});
-  const j=await r.json();
-  if(!r.ok||String(j.success)==='false')throw new Error('failed');
-  st.textContent='Thanks! Your message has been sent.';e.target.reset();
- }catch(x){st.textContent='Sorry, the message could not be sent. Please try again.'}
+  const r=await fetch('https://formsubmit.co/ajax/ansh.mail.contact@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...d,_replyto:d.email,_subject:'New message from your portfolio',_template:'table'})});
+  const j=await r.json().catch(()=>({}));
+  mailed=r.ok&&String(j.success)!=='false';
+  if(!mailed)why=why||j.message||('Error '+r.status);
+ }catch(x){why=why||x.message}
+ if(saved||mailed){st.textContent='Thanks! Your message has been sent.';e.target.reset()}
+ else st.textContent='Sorry, the message could not be sent ('+why+'). Please try again.';
  btn.disabled=false;
 });
 
@@ -170,22 +179,35 @@ function opt(btn,note){return `<div class="opt">${btn}<small>${note}</small></di
 const fix=u=>{u=(u||'').trim();return !u?'':/^[a-z][a-z0-9+.\-]*:\/\//i.test(u)?u:'https://'+u.replace(/^\/+/,'')};
 const drv=u=>{u=fix(u);const m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)||u.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([\w-]+)/);return m?'https://drive.google.com/uc?export=download&id='+m[1]:u};
 const logoOk=u=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||'')||/^https:\/\//i.test(u||'');
-let editId=null;
+let editId=null,unsubMsg=null;
+function watchMsgs(on){
+ if(unsubMsg){unsubMsg();unsubMsg=null}
+ $('msgBox').classList.toggle('hide',!on);
+ if(!on)return;
+ unsubMsg=db.collection('messages').orderBy('created','desc').onSnapshot(s=>{
+  $('msgList').innerHTML=s.docs.map(d=>{const m=d.data();return `<p class="note"><b>${esc(m.name)}</b> · ${esc(m.email)}<br>${esc(m.message)}<br><button class="btn ghost" type="button" onclick="delMsg('${d.id}')">Delete</button></p>`}).join('')||'<p class="note">No messages yet.</p>';
+ },e=>{$('msgList').textContent='Could not load messages: '+e.message});
+}
+async function delMsg(id){if(confirm('Delete this message?'))try{await db.collection('messages').doc(id).delete()}catch(e){}}
+function tick(){document.querySelectorAll('.cd[data-t]').forEach(el=>{const t=+el.dataset.t-Date.now();if(t<=0){el.textContent='Available now';return}const d=Math.floor(t/864e5),h=Math.floor(t%864e5/36e5),m=Math.floor(t%36e5/6e4),c=Math.floor(t%6e4/1e3);el.textContent='Coming soon · '+d+'d '+h+'h '+m+'m '+c+'s'})}
+setInterval(tick,1000);
 function render(){
  $('appList').innerHTML=apps.map(a=>{
-  const o=[],t=[];
-  if(ok(a.apkUrl)){t.push('APK');o.push(opt(`<a class="btn" href="${ok(a.apkUrl)}">⬇ Download APK</a>`,'Open the downloaded file and tap Install. If your phone asks, allow “Install unknown apps” for your browser.'))}
-  if(ok(a.htmlUrl)){t.push('HTML file');o.push(opt(`<a class="btn" href="${ok(a.htmlUrl)}">⬇ Download HTML</a>`,'Open the downloaded file in any browser, or in an HTML viewer app.'))}
-  if(ok(a.link)){t.push('Web link');o.push(opt(`<a class="btn ghost" href="${ok(a.link)}" target="_blank" rel="noopener">🔗 Open link</a>`,'Click to open in your browser.'))}
+  const apk=ok(a.apkUrl),web=ok(a.link),t=[],b=[];
+  if(apk){t.push('APK');b.push(`<a class="btn" href="${apk}">↓ Download APK</a>`)}
+  if(web){if(!apk)t.push('Web App');b.push(`<a class="btn ghost" href="${web}" target="_blank" rel="noopener">↗ Visit App</a>`)}
   const logo=logoOk(a.logo)?`<img class="vyro-logo" src="${esc(a.logo)}" alt="${esc(a.name)} logo">`:'<div class="vyro-logo" style="display:grid;place-items:center;font-size:58px;color:#e8bd69">✦</div>';
-  return `<article class="glass card app">${logo}<h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>${t.map(x=>`<span class="tag">${x}</span>`).join('')}<div class="opts">${o.join('')}</div>${owner?`<div><button class="btn" type="button" onclick="editApp('${esc(a.id)}')">Edit</button><button class="btn ghost" type="button" onclick="delApp('${esc(a.id)}')">Delete</button></div>`:''}</article>`;
+  const cd=a.launch>Date.now()?`<div class="cd" data-t="${+a.launch}"></div>`:'';
+  return `<article class="glass card app">${logo}<h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>${t.length?`<div>${t.map(x=>`<span class="tag">${x}</span>`).join('')}</div>`:''}${cd}${b.length?`<div class="btn-row">${b.join('')}</div>`:''}${apk?'<small class="note">Open the downloaded file and tap Install. If your phone asks, allow “Install unknown apps” for your browser.</small>':''}${owner?`<div class="btn-row"><button class="btn" type="button" onclick="editApp('${esc(a.id)}')">Edit</button><button class="btn ghost" type="button" onclick="delApp('${esc(a.id)}')">Delete</button></div>`:''}</article>`;
  }).join('');
  $('appStatus').textContent=live?(apps.length?'':'No apps added yet.'):'Uploaded apps will appear here once Firebase is connected.';
+ tick();
 }
 function editApp(id){
  const a=apps.find(x=>x.id===id);if(!a)return;
  editId=id;const E=$('upForm').elements;
- E.appName.value=a.name||'';E.appDesc.value=a.desc||'';E.apk.value=a.apkUrl||'';E.html.value=a.htmlUrl||'';E.link.value=a.link||'';E.logo.value='';
+ E.appName.value=a.name||'';E.appDesc.value=a.desc||'';E.apk.value=a.apkUrl||'';E.link.value=a.link||'';E.logo.value='';
+ E.launch.value=a.launch?new Date(a.launch-new Date(a.launch).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
  $('upTitle').textContent='Edit app';$('upBtn').textContent='Save changes';$('cancelEdit').classList.remove('hide');
  $('ownerPanel').classList.remove('hide');$('ownerPanel').scrollIntoView({behavior:'smooth'});
 }
@@ -195,14 +217,24 @@ async function delApp(id){
  if(!a||!confirm('Delete '+a.name+'?'))return;
  try{await db.collection('apps').doc(id).delete();if(editId===id)endEdit()}catch(e){$('ownerMsg').textContent='Could not delete: '+e.message}
 }
-const toLogo=f=>new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(new Error('Could not read the image'));r.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error('Could not read the image'));im.onload=()=>{const s=256,c=document.createElement('canvas');c.width=c.height=s;const x=c.getContext('2d'),k=Math.min(im.width,im.height);x.fillStyle='#080808';x.fillRect(0,0,s,s);x.drawImage(im,(im.width-k)/2,(im.height-k)/2,k,k,0,0,s,s);res(c.toDataURL('image/jpeg',.82))};im.src=r.result};r.readAsDataURL(f)});
+const toLogo=f=>new Promise((res,rej)=>{
+ const r=new FileReader();r.onerror=()=>rej(new Error('Could not read the image'));
+ r.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error('Could not read the image'));
+  im.onload=()=>{
+   const k=Math.min(im.width,im.height),S=Math.min(600,k),c=document.createElement('canvas');c.width=c.height=S;
+   const x=c.getContext('2d');x.drawImage(im,(im.width-k)/2,(im.height-k)/2,k,k,0,0,S,S);
+   let out=c.toDataURL('image/webp',.92);
+   if(!out.startsWith('data:image/webp')){x.globalCompositeOperation='destination-over';x.fillStyle='#080808';x.fillRect(0,0,S,S);out=c.toDataURL('image/jpeg',.9)}
+   for(const q of [.85,.75,.6])if(out.length>700000)out=c.toDataURL(out.startsWith('data:image/webp')?'image/webp':'image/jpeg',q);
+   if(out.length>900000)rej(new Error('The logo is too large, try a smaller image'));else res(out);
+  };im.src=r.result};
+ r.readAsDataURL(f)});
 async function upload(e){
  e.preventDefault();
  const E=e.target.elements,msg=$('ownerMsg'),v=x=>x.value.trim();
- if(!v(E.apk)&&!v(E.html)&&!v(E.link)){msg.textContent='Add at least an APK link, an HTML file link or a website link.';return}
  msg.textContent='Saving…';
  try{
-  const d={name:v(E.appName),desc:v(E.appDesc),link:fix(v(E.link)),apkUrl:v(E.apk)?drv(v(E.apk)):'',htmlUrl:v(E.html)?drv(v(E.html)):''};
+  const d={name:v(E.appName),desc:v(E.appDesc),link:fix(v(E.link)),apkUrl:v(E.apk)?drv(v(E.apk)):'',launch:E.launch.value?new Date(E.launch.value).getTime():0};
   if(E.logo.files[0])d.logo=await toLogo(E.logo.files[0]);
   if(editId)await db.collection('apps').doc(editId).update(d);
   else{d.created=firebase.firestore.FieldValue.serverTimestamp();await db.collection('apps').add(d)}
@@ -215,7 +247,7 @@ if(window.firebase&&FIREBASE_CONFIG.apiKey){
  auth.onAuthStateChanged(u=>{
   owner=!!u&&(!OWNER_EMAIL||u.email===OWNER_EMAIL);
   $('loginForm').classList.toggle('hide',owner);$('upForm').classList.toggle('hide',!owner);
-  $('ownerBtn').textContent=owner?'Owner panel':'Owner login';render();
+  $('ownerBtn').textContent=owner?'Owner panel':'Owner login';render();watchMsgs(owner);
  });
 }
 $('ownerBtn').onclick=()=>$('ownerPanel').classList.toggle('hide');
